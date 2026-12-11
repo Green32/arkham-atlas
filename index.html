@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аркхэм · Городской атлас</title>
+<link rel="stylesheet" href="atlas.css">
+<header><span class="seal" aria-hidden="true">✥</span><div class="brand">Аркхэм<small>ГОРОДСКОЙ АТЛАС</small></div><div class="atlas-nav"><button aria-controls="district-panel">Районы</button><button aria-controls="location-list">Локации</button></div></header><main>
+<aside id="district-panel"><h1>Районы</h1><nav id="districts" aria-label="Районы Аркхэма"></nav></aside>
+<section><div class="mapbar"><div class="crumb"><button id="home">Аркхэм</button><span id="heading"></span></div><div class="map-tools"><div class="zoom"><button id="minus" aria-label="Уменьшить масштаб">−</button><output id="scale">100%</output><button id="plus" aria-label="Увеличить масштаб">+</button><button id="fit" title="Уместить карту" aria-label="Уместить карту">⛶</button></div></div></div>
+<div id="viewport"><div id="sheet"><img id="map" alt=""><svg id="overlay" viewBox="0 0 700 907" preserveAspectRatio="none" aria-label="Границы районов"><g id="areas"></g><defs><clipPath id="square-clip"><polygon id="clip-cell"/></clipPath></defs><g id="locator" pointer-events="none" display="none"><polygon id="grid-cell"/><path id="intersection" clip-path="url(#square-clip)"/></g></svg></div></div>
+<footer id="info" hidden><div><small id="caption">ОБЗОР ГОРОДА</small><strong id="selection" aria-live="polite">Аркхэм</strong><span id="status" role="status"></span></div><button id="action" hidden></button><button id="clear" aria-label="Снять выделение">×</button></footer></section>
+<aside id="location-list" class="locations" role="region" aria-labelledby="location-heading" tabindex="-1">
+  <h2 id="location-heading">Локации Аркхэма</h2>
+  <div class="search-tools"><input type="search" id="search" aria-label="Поиск локаций" placeholder="Название или адрес"><small id="matches" role="status"></small><button id="search-city" hidden>Искать по всему Аркхэму</button></div>
+  <div id="location-groups"></div></aside>
+</main><script src="locations-players.js"></script><script src="profile.js"></script><script src="atlas.js"></script></html>
+
+
+
