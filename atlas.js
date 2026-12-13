@@ -64,6 +64,7 @@ function locationButton(place) {
   const address = document.createElement("span");
   address.textContent = (atlasProfile.address(place) || "Адрес не указан") + (detail ? "" : " · " + place.district);
   button.append(title,square,address);
+  if (place.info && !atlasProfile.canEditNotes) title.textContent += " ⓘ";
   if (detail && place.point) watchPoint(button, () => previewPoint([place]));
   button.onclick = () => { locate(place); dismissMenu("location-list"); };
   return atlasProfile.decorate(button, place) || button;
@@ -246,7 +247,57 @@ function positionPoint(marker, [x,y]) {
   marker.style.left = x * 100 + "%";
   marker.style.top = y * 100 + "%";
 }
+function showInformation(subject) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "point-list public-info";
+  dialog.setAttribute("aria-label",subject.name);
+  const close = document.createElement("button");
+  close.textContent = "Закрыть";
+  close.onclick = () => dialog.close();
+  const heading = document.createElement("h2");
+  heading.textContent = subject.name;
+  const text = document.createElement("p");
+  text.textContent = subject.info;
+  dialog.append(close,heading,text);
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+function mapSubject(index) {
+  const id = index === null ? "city" : "district:" + districts[index][1];
+  return {id, name:index === null ? "Аркхэм" : districts[index][0], map:true, info:mapNotes[id]};
+}
+function infoButton(subject) {
+  if (atlasProfile.canEditNotes) return atlasProfile.noteButton(subject);
+  if (!subject.info) return null;
+  const button = document.createElement("button");
+  button.className = "read-info";
+  button.textContent = "Информация";
+  button.setAttribute("aria-label","Информация · " + subject.name);
+  button.onclick = () => showInformation(subject);
+  return button;
+}
+function updateNotes() {
+  const crumb = document.querySelector(".crumb");
+  const subject = mapSubject(detail ? selected : null);
+  const key = subject.id + ":" + Boolean(atlasProfile.canEditNotes);
+  if (crumb.dataset.subject !== key) {
+    crumb.dataset.subject = key;
+    crumb.querySelector(".note-button,.read-info")?.remove();
+    const button = infoButton(subject);
+    if (button) crumb.append(button);
+  }
+  el("info").querySelector(".selection-note")?.remove();
+  const target = pickedLocation ?? (!detail && selected !== null ? mapSubject(selected) : null);
+  if (!target || (pickedLocation && detail && atlasProfile.canEditNotes)) return;
+  const button = infoButton(target);
+  if (button) {
+    button.classList.add("selection-note");
+    el("selection").after(button);
+  }
+}
 function updatePanel() {
+  updateNotes();
   renderPoints();
   atlasProfile.updateEditor?.();
   const current = detail ? selected : hovered ?? selected;

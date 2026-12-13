@@ -196,3 +196,17 @@ main>section {position:relative}
   header:has(#publication:not([hidden]))+main {height:calc(100dvh - 94px)}
   #publication {position:absolute;bottom:0;left:0;right:0;width:100%;height:31px;border-radius:0;padding:3px}
 }
+
+.crumb {display:flex;align-items:center;gap:4px}
+.crumb #heading {overflow:hidden;text-overflow:ellipsis}
+.crumb button {flex:none}
+.read-info {border:1px solid #a4b29d;background:#ecf0df;color:#29483d;padding:5px 8px;border-radius:4px;font-size:13px}
+.crumb .read-info {font:13px "Segoe UI",sans-serif;padding-inline:6px;background:#e6ecdc}
+#info .selection-note {display:block;margin:5px 0}
+.public-info {width:min(520px,92vw)}
+.public-info p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;color:#33473d;margin-bottom:4px}
+@media(max-width:580px) {
+  .crumb:has(.read-info,.note-button) {flex-wrap:wrap;row-gap:0}
+  .crumb:has(.read-info,.note-button) #heading {max-width:100%;order:3}
+  .crumb .read-info,.crumb .note-button {max-width:100%;white-space:normal}
+}

@@ -1,3 +1,4 @@
+const mapNotes = {};
 const locations = [
   {
     "name": "Отель «Борден Армс»",
