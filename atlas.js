@@ -64,28 +64,41 @@ function locationButton(place) {
   const address = document.createElement("span");
   address.textContent = (atlasProfile.address(place) || "Адрес не указан") + (detail ? "" : " · " + place.district);
   button.append(title,square,address);
+  if (detail && place.point) watchPoint(button, () => previewPoint([place]));
   button.onclick = () => { locate(place); dismissMenu("location-list"); };
   return atlasProfile.decorate(button, place) || button;
 }
-function renderLocations() {
-  const [name,file] = detail ? districts[selected] : [];
-  const query = el("search").value.trim();
-  const entries = sortedLocations.filter(place =>
+function inDistrict(place) {
+  const [name,file] = districts[selected];
+  return place.district === (districtNamesInTable[file] ?? name);
+}
+function listCandidates(query = el("search").value.trim()) {
+  return sortedLocations.filter(place =>
     atlasProfile.includes(place) &&
-    (!detail || place.district === (districtNamesInTable[file] ?? name)) &&
+    (!detail || inDistrict(place)) &&
     (!query || matchesLocation(place, query)));
+}
+function renderLocations() {
+  const [name] = detail ? districts[selected] : [];
+  const query = el("search").value.trim();
+  const candidates = listCandidates(query);
+  const entries = atlasProfile.filterList?.(candidates) ?? candidates;
   el("location-heading").textContent = detail ? "Локации · " + name : "Локации";
   el("matches").textContent = query ? (entries.length ? "Найдено: " + entries.length : "Ничего не найдено") : "";
   el("search-city").hidden = !detail || !query;
   const list = el("location-groups");
+  if (!entries.length && !query) {
+    list.textContent = "Нет локаций по выбранным фильтрам.";
+    return;
+  }
   if (query) {
     list.replaceChildren(...entries.map(place => locationButton(place)));
     return;
   }
-  const categories = [...new Set(entries.map(place => place.category))].sort((a,b)=>a.localeCompare(b,"ru"));
+  const categories = [...new Set(entries.flatMap(place => place.categories))].sort((a,b)=>a.localeCompare(b,"ru"));
   list.replaceChildren(...categories.map(category => {
     const group = document.createElement("details");
-    const places = entries.filter(place => place.category === category);
+    const places = entries.filter(place => place.categories.includes(category));
     const summary = document.createElement("summary");
     summary.textContent = category;
     const count = document.createElement("small");
@@ -105,9 +118,139 @@ el("search").oninput = () => { renderLocations(); el("location-list").scrollTop 
 el("search-city").onclick = () => { selected = null; city(); el("search").focus(); };
 el("home").onclick = () => { selected = null; city(); };
 el("clear").onclick = resetSelection;
+const markers = new Map();
+function setMarkers(show) {
+  clearPreview();
+  el("points").hidden = !show;
+  el("layers").setAttribute("aria-pressed", String(show));
+  el("layers").title = show ? "Скрыть интерактивные метки" : "Показать метки";
+}
+el("layers").onclick = () => setMarkers(el("points").hidden);
+function clearPreview() {
+  el("point-tip").hidden = true;
+  document.querySelectorAll(".previewing").forEach(node => node.classList.remove("previewing"));
+}
+function watchPoint(node, show) {
+  node.onpointerenter = event => { if (event.pointerType !== "touch") show(); };
+  node.onfocus = () => { if (node.matches(":focus-visible")) show(); };
+  node.onpointerleave = node.onblur = clearPreview;
+}
+function previewPoint(places) {
+  clearPreview();
+  const marker = markers.get(places[0]);
+  if (!marker || el("points").hidden || drag) return;
+  marker.classList.add("previewing");
+  for (const p of places) {
+    const selector = '[data-location-index="' + sortedLocations.indexOf(p) + '"]';
+    for (const card of el("location-groups").querySelectorAll(selector)) {
+      card.classList.add("previewing");
+      card.closest("details")?.querySelector("summary").classList.add("previewing");
+    }
+  }
+  const box = marker.getBoundingClientRect(), view = viewport.getBoundingClientRect();
+  if (box.right < view.left || box.left > view.right || box.bottom < view.top || box.top > view.bottom) return;
+  const tip = el("point-tip");
+  tip.replaceChildren();
+  function line(tag, text) {
+    const row = document.createElement(tag);
+    row.textContent = text;
+    tip.append(row);
+  }
+  const first = places[0];
+  if (places.length === 1) {
+    line("small", first.categories.join(" · "));
+    line("strong", atlasProfile.title(first));
+    if (atlasProfile.address(first)) line("span", atlasProfile.address(first));
+  } else {
+    line("small", "В этой точке · " + places.length);
+    for (const p of places.slice(0,3)) line("strong", atlasProfile.title(p));
+    line("span", places.length > 3 ? "Ещё " + (places.length - 3) + " · Нажмите для выбора" : "Нажмите для выбора");
+  }
+  tip.hidden = false;
+  const left = box.left - view.left + (box.width - tip.offsetWidth) / 2;
+  const above = box.top - view.top - tip.offsetHeight - 16;
+  tip.style.left = Math.max(8, Math.min(left,view.width - tip.offsetWidth - 8)) + "px";
+  tip.style.top = (above > 48 ? above : Math.min(box.bottom - view.top + 14, view.height - tip.offsetHeight - 8)) + "px";
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") clearPreview(); });
+function renderPoints() {
+  clearPreview();
+  markers.clear();
+  el("layers").hidden = !detail;
+  const layer = el("points");
+  layer.replaceChildren();
+  if (!detail) return;
+  const groups = new Map();
+  for (const place of sortedLocations) {
+    if (!place.point || !inDistrict(place) || !atlasProfile.includes(place)) continue;
+    const key = place.point.join(",");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(place);
+  }
+  for (const places of groups.values()) {
+    const marker = document.createElement("button");
+    marker.className = "map-point";
+    marker.setAttribute("aria-label", places.map(p => atlasProfile.title(p)).join(", "));
+    for (const p of places) markers.set(p,marker);
+    watchPoint(marker, () => previewPoint(places));
+    marker.setAttribute("aria-pressed", String(places.includes(pickedLocation)));
+    positionPoint(marker, places[0].point);
+    atlasProfile.stylePoint?.(marker, places.find(p => p.visible) ?? places[0]);
+    if (places.length > 1) marker.dataset.count = places.length;
+    marker.onclick = () => {
+      if (atlasProfile.pickPoint) return atlasProfile.pickPoint(places);
+      if (places.length > 1) chooseAtPoint(places);
+      else selectAtPoint(places[0]);
+    };
+    layer.append(marker);
+  }
+}
+function selectAtPoint(place) {
+  locate(place, false);
+  if (pickedLocation) {
+    const cards = el("location-groups").querySelectorAll('.place[aria-pressed="true"]');
+    const card = Array.from(cards).find(item => !item.closest("details:not([open])"));
+    card?.scrollIntoView({block:"nearest"});
+  }
+}
+function chooseAtPoint(places) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "point-list";
+  dialog.setAttribute("aria-label","Локации в этой точке");
+  const close = document.createElement("button");
+  close.textContent = "Закрыть";
+  function dismiss() {
+    dialog.close();
+    dialog.remove();
+  }
+  close.onclick = dismiss;
+  const heading = document.createElement("h2");
+  heading.textContent = "В этой точке · " + places.length;
+  dialog.append(close, heading);
+  for (const place of places) {
+    const item = document.createElement("button");
+    item.className = "place";
+    const title = document.createElement("strong");
+    title.textContent = atlasProfile.title(place);
+    const subtitle = document.createElement("span");
+    subtitle.textContent = [atlasProfile.address(place), ...place.categories].filter(Boolean).join(" · ");
+    item.append(title,subtitle);
+    item.onclick = () => { dismiss(); selectAtPoint(place); };
+    dialog.append(atlasProfile.decorate(item,place) || item);
+  }
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+function positionPoint(marker, [x,y]) {
+  marker.style.left = x * 100 + "%";
+  marker.style.top = y * 100 + "%";
+}
 function updatePanel() {
+  renderPoints();
+  atlasProfile.updateEditor?.();
   const current = detail ? selected : hovered ?? selected;
-  el("action").textContent = "Открыть район";
+  el("action").textContent = pickedLocation?.point ? "Показать на карте района" : "Открыть район";
   el("info").hidden = !pickedLocation && (selected === null || detail);
   el("home").disabled = !detail;
   el("heading").textContent = detail ? " › " + districts[selected][0] : "";
@@ -122,6 +265,7 @@ function updatePanel() {
   });
 }
 function sizeMap() {
+  if (!el("point-tip").hidden) clearPreview();
   const viewport = el("viewport");
   const width = Math.min(viewport.clientWidth - 28, (viewport.clientHeight - 62) * ratio) * zoom;
   el("sheet").style.width = width + "px";
@@ -153,7 +297,7 @@ function city() {
 function clearLocation() {
   pickedLocation = null;
   el("locator").setAttribute("display","none");
-  el("location-groups").querySelector('.place[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+  el("location-groups").querySelectorAll('.place[aria-pressed="true"]').forEach(card => card.setAttribute("aria-pressed","false"));
 }
 
 // Grid intersections on the 700 × 929 player plan preview, converted to atlas coordinates.
@@ -178,24 +322,30 @@ function toggleDistrict(i) {
   if (!detail && selected === i && !pickedLocation) resetSelection();
   else choose(i);
 }
-function locate(location) {
+function locate(location, focusPoint = true) {
   if (pickedLocation === location) { resetSelection(); return; }
   const index = districts.findIndex(([name,file]) => (districtNamesInTable[file] ?? name) === location.district);
   if (detail) clearLocation();
   else choose(index < 0 ? null : index);
   pickedLocation = location;
-  const card = el("location-groups").querySelector(`[data-location-index="${sortedLocations.indexOf(location)}"]`);
-  if (card) {
-    const group = card.closest("details");
-    if (group) group.open = true;
-    card.setAttribute("aria-pressed","true");
-  }
+  const cards = el("location-groups").querySelectorAll('[data-location-index="' + sortedLocations.indexOf(location) + '"]');
+  cards.forEach(card => card.setAttribute("aria-pressed","true"));
+  const group = cards[0]?.closest("details");
+  if (group && !Array.from(cards).some(card => card.closest("details")?.open)) group.open = true;
   const address = atlasProfile.address(location) || "Адрес не указан";
   const square = location.square === "Outskirts" ? "Вне сетки" : location.square || "Квадрат не указан";
   const description = address + " · " + square;
   updatePanel();
   if (detail) {
     el("status").textContent = description;
+    if (location.point && focusPoint) {
+      setMarkers(true);
+      if (zoom < 2) zoomAt(2 / zoom);
+      const box = el("sheet").getBoundingClientRect();
+      const view = viewport.getBoundingClientRect();
+      panBy(view.left + view.width / 2 - box.left - location.point[0] * box.width,
+            view.top + view.height / 2 - box.top - location.point[1] * box.height);
+    }
     return;
   }
   const cell = /^([A-I])-([1-7])$/.exec(location.square);
@@ -232,6 +382,7 @@ function choose(i) {
 function openDistrict() {
   if (detail) { city(); return; }
   if (selected === null) return;
+  const target = pickedLocation?.point ? pickedLocation : null;
   const ticket = ++revision;
   const [name,file] = districts[selected];
   const picture = new Image();
@@ -251,6 +402,7 @@ function openDistrict() {
     sizeMap();
     updatePanel();
     renderLocations();
+    if (target && inDistrict(target)) locate(target);
   };
   const regionPath = folder + "Regions/" + file + " Points ";
 
@@ -299,6 +451,7 @@ el("action").onclick = openDistrict;
 const viewport = el("viewport");
 let panX = 0, panY = 0, drag = null;
 function panBy(dx, dy) {
+  if (!el("point-tip").hidden) clearPreview();
   panX += dx;
   panY += dy;
   el("sheet").style.transform = "translate(" + panX + "px," + panY + "px)";
