@@ -117,15 +117,25 @@ main>section {position:relative}
 
 .map-point {
   position:absolute;transform:translate(-50%,-50%);width:17px;height:17px;
-  border:2px solid #fff4d5;border-radius:50%;padding:0;background:#853b30;
+  border:2px solid #fff4d5;border-radius:50%;padding:0;background:var(--pin);
   box-shadow:0 0 0 1px #513425,0 2px 5px #282e2977;
 }
-.map-point.printed {background:transparent;border-color:#275d48;box-shadow:0 0 0 1px #fff4d5}
-.map-point.secret {border-style:dashed;border-color:#883620}
+.map-point,.point-key {--pin:#853b30}
+.map-point.accent,.point-key.accent {--pin:#006d76}
+.map-point.mixed {background:linear-gradient(90deg,#853b30 50%,#006d76 50%)}
+.map-point.printed {background:transparent;border-color:var(--pin);box-shadow:0 0 0 1px #fff4d5}
+.map-point.printed.mixed {border-left-color:#853b30;border-bottom-color:#853b30}
+.map-point.secret {border-style:dashed}
+.point-key::before {content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--pin)}
 .map-point:hover,.map-point[aria-pressed=true],.map-point.draft {
-  z-index:1;outline:3px solid #fff4d5;box-shadow:0 0 0 6px #843022;
+  z-index:1;outline:3px solid #fff4d5;box-shadow:0 0 0 6px var(--pin);
 }
-.map-point.draft {background:#275d48;pointer-events:none}
+.map-point.mixed:is(:hover,[aria-pressed=true],.previewing) {box-shadow:none}
+.map-point.mixed:is(:hover,[aria-pressed=true],.previewing)::before {
+  content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid #006d76;
+  border-left-color:#853b30;border-bottom-color:#853b30;pointer-events:none
+}
+.map-point.draft {background:var(--pin);pointer-events:none}
 #sheet.placing {cursor:crosshair}
 .placing .map-point {pointer-events:none}
 .point-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;font-size:13px}
@@ -145,9 +155,9 @@ main>section {position:relative}
 .point-list>button:first-child {float:right;background:none;border:0;font-size:14px;text-decoration:underline}
 .point-list .place {display:block;font-size:16px}
 
-.linking .map-point {cursor:alias;outline:2px solid #fff4d5;background:#275d4866}
+.linking .map-point {cursor:alias;outline:2px solid #fff4d5}
 .linking .map-point[aria-pressed=true] {opacity:.45;cursor:default}
-.linking .map-point:hover {background:#e7b752;outline:3px solid white}
+.linking .map-point:hover {outline:3px solid white}
 
 #layers {font:600 13px "Segoe UI",sans-serif;padding:0 10px;border-right:1px solid #c9c6b7}
 #layers[aria-pressed=true] {background:#294b40;color:#fff7e5;border-radius:4px 0 0 4px}
@@ -159,7 +169,7 @@ main>section {position:relative}
 #point-tip small {display:block;color:#e3c98f;font:600 11px/1.4 "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:.07em}
 #point-tip strong {display:block;margin-top:5px;font:18px/1.22 Georgia,serif}
 #point-tip span {display:block;color:#e3e8da;font-size:13px;margin-top:6px}
-.map-point.previewing {outline:3px solid #fff5d7;box-shadow:0 0 0 6px #853b30,0 0 0 11px #fff9e87a;z-index:1}
+.map-point.previewing {outline:3px solid #fff5d7;box-shadow:0 0 0 6px var(--pin),0 0 0 11px #fff9e87a;z-index:1}
 .locations .place.previewing,.locations details:not([open]) summary.previewing {background:#f3e4bf;box-shadow:inset 3px 0 #a57730}
 .point-list .place span {display:block;margin-top:4px;font-size:13px;color:#685f50}
 .point-list .place:hover {background:#e6ebdd}

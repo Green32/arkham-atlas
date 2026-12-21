@@ -92,7 +92,7 @@ function renderLocations() {
     list.textContent = "Нет локаций по выбранным фильтрам.";
     return;
   }
-  if (query) {
+  if (query || atlasProfile.flatList) {
     list.replaceChildren(...entries.map(place => locationButton(place)));
     return;
   }
@@ -191,12 +191,15 @@ function renderPoints() {
   for (const places of groups.values()) {
     const marker = document.createElement("button");
     marker.className = "map-point";
+    const extra = places.some(p => p.accent);
+    marker.classList.toggle("accent",extra);
+    marker.classList.toggle("mixed",extra && places.some(p => !p.accent));
     marker.setAttribute("aria-label", places.map(p => atlasProfile.title(p)).join(", "));
     for (const p of places) markers.set(p,marker);
     watchPoint(marker, () => previewPoint(places));
     marker.setAttribute("aria-pressed", String(places.includes(pickedLocation)));
     positionPoint(marker, places[0].point);
-    atlasProfile.stylePoint?.(marker, places.find(p => p.visible) ?? places[0]);
+    atlasProfile.stylePoint?.(marker, places);
     if (places.length > 1) marker.dataset.count = places.length;
     marker.onclick = () => {
       if (atlasProfile.pickPoint) return atlasProfile.pickPoint(places);
@@ -233,6 +236,7 @@ function chooseAtPoint(places) {
     item.className = "place";
     const title = document.createElement("strong");
     title.textContent = atlasProfile.title(place);
+    title.className = place.accent ? "point-key accent" : "point-key";
     const subtitle = document.createElement("span");
     subtitle.textContent = [atlasProfile.address(place), ...place.categories].filter(Boolean).join(" · ");
     item.append(title,subtitle);
@@ -430,7 +434,7 @@ function choose(i) {
   el("status").textContent = "";
   updatePanel();
 }
-function openDistrict() {
+function openDistrict(onReady) {
   if (detail) { city(); return; }
   if (selected === null) return;
   const target = pickedLocation?.point ? pickedLocation : null;
@@ -453,7 +457,8 @@ function openDistrict() {
     sizeMap();
     updatePanel();
     renderLocations();
-    if (target && inDistrict(target)) locate(target);
+    if (typeof onReady === "function") onReady();
+    else if (target && inDistrict(target)) locate(target);
   };
   const regionPath = folder + "Regions/" + file + " Points ";
 
