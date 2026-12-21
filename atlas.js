@@ -21,7 +21,7 @@ const districtNamesInTable = {
 };
 const sortedLocations = [...locations].sort((a, b) => a.name.localeCompare(b.name, "ru"));
 
-const compact = matchMedia("(max-width: 850px)");
+const compact = matchMedia("(max-width: 850px), (max-width: 960px) and (pointer: coarse)");
 const toggles = [...document.querySelectorAll(".atlas-nav button")];
 function setPanel(toggle, open) {
   el(toggle.getAttribute("aria-controls")).hidden = !open;
@@ -36,7 +36,7 @@ for (const toggle of toggles) toggle.onclick = () => {
   const open = toggle.getAttribute("aria-expanded") === "false";
   if (compact.matches) arrangePanels();
   setPanel(toggle, open);
-  if (open && toggle.getAttribute("aria-controls") === "location-list") el("search").focus({preventScroll:true});
+  if (open && !matchMedia("(pointer: coarse)").matches && toggle.getAttribute("aria-controls") === "location-list") el("search").focus({preventScroll:true});
 };
 function dismissMenu(panelId) {
   if (!compact.matches) return;
@@ -319,15 +319,20 @@ function updatePanel() {
     paths[i].classList.toggle("chosen", selected === i && !pickedLocation);
   });
 }
-function sizeMap() {
+function sizeMap(resizing = false) {
   if (!el("point-tip").hidden) clearPreview();
-  const viewport = el("viewport");
   const width = Math.min(viewport.clientWidth - 28, (viewport.clientHeight - 62) * ratio) * zoom;
+  if (resizing && mapWidth) {
+    panX *= width / mapWidth;
+    panY *= width / mapWidth;
+  }
+  mapWidth = width;
+  panBy(0,0);
   el("sheet").style.width = width + "px";
   el("sheet").style.height = width / ratio + "px";
   el("scale").textContent = Math.round(zoom * 100) + "%";
   el("minus").disabled = zoom <= 1;
-  el("plus").disabled = zoom >= 4;
+  el("plus").disabled = zoom >= maxZoom;
 }
 function city() {
   clearLocation();
@@ -472,8 +477,8 @@ districts.forEach(([name,file,color,d],i) => {
   const path = document.createElementNS("http://www.w3.org/2000/svg","path");
   path.setAttribute("d",d);
   path.style.setProperty("--ink",color);
-  path.addEventListener("pointerenter",() => { hovered = i; updatePanel(); });
-  path.addEventListener("pointerleave",() => { hovered = null; updatePanel(); });
+  path.addEventListener("pointerenter",event => { if (event.pointerType === "touch") return; hovered = i; updatePanel(); });
+  path.addEventListener("pointerleave",event => { if (event.pointerType === "touch") return; hovered = null; updatePanel(); });
   path.addEventListener("click",() => toggleDistrict(i));
   el("areas").append(path);
   paths.push(path);
@@ -506,29 +511,32 @@ atlasProfile.bind(() => {
 el("action").onclick = openDistrict;
 const viewport = el("viewport");
 let panX = 0, panY = 0, drag = null;
+const maxZoom = matchMedia("(any-pointer: coarse)").matches ? 8 : 4;
+let mapWidth = 0;
 function panBy(dx, dy) {
   if (!el("point-tip").hidden) clearPreview();
-  panX += dx;
-  panY += dy;
+  // Keep at least one edge within reach, even after a rotation.
+  const limit = (value,extent) => Math.max(-extent,Math.min(extent,value));
+  panX = limit(panX + dx, mapWidth / 2);
+  panY = limit(panY + dy, mapWidth / ratio / 2);
   el("sheet").style.transform = "translate(" + panX + "px," + panY + "px)";
 }
 function resetCamera() {
   zoom = 1;
-  panBy(-panX, -panY);
+  panX = panY = 0;
 }
-function zoomAt(factor, clientX, clientY) {
-  const next = Math.min(4, Math.max(1, zoom * factor));
-  if (next === zoom) return;
+function zoomAt(factor, clientX, clientY, dx = 0, dy = 0) {
+  const next = Math.min(maxZoom, Math.max(1, zoom * factor));
+  if (next === zoom) return panBy(dx,dy);
   const view = viewport.getBoundingClientRect();
-  const x = clientX ?? view.left + view.width / 2;
-  const y = clientY ?? view.top + view.height / 2;
   const before = el("sheet").getBoundingClientRect();
+  const x = (clientX ?? view.left + view.width / 2) - before.left - before.width / 2;
+  const y = (clientY ?? view.top + view.height / 2) - before.top - before.height / 2;
   const scale = next / zoom;
   zoom = next;
+  panX += dx + x * (1 - scale);
+  panY += dy + y * (1 - scale);
   sizeMap();
-  const after = el("sheet").getBoundingClientRect();
-  panBy(x - after.left - (x - before.left) * scale,
-        y - after.top - (y - before.top) * scale);
 }
 el("minus").onclick = () => zoomAt(1 / 1.25);
 el("plus").onclick = () => zoomAt(1.25);
@@ -564,7 +572,54 @@ function finishDrag(event) {
 for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
   viewport.addEventListener(type, finishDrag);
 }
-new ResizeObserver(sizeMap).observe(el("viewport"));
+// Keep taps on their original target. Once a gesture starts, the viewport
+// handles the rest of it, including the transition from two fingers to one.
+const fingers = new Map();
+let moved = false;
+function touchFrame() {
+  const [a,b] = fingers.values();
+  if (!b) return {x:a.x,y:a.y,span:0};
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,span:Math.hypot(a.x-b.x,a.y-b.y)};
+}
+viewport.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "touch") {
+    if (!fingers.size) moved = false;
+    return;
+  }
+  if (!fingers.size) {
+    moved = false;
+    clearPreview();
+  }
+  fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if (fingers.size > 1) moved = true;
+});
+viewport.addEventListener("pointermove", event => {
+  const finger = fingers.get(event.pointerId);
+  if (!finger) return;
+  const before = touchFrame();
+  if (!moved && Math.hypot(event.clientX - finger.x,event.clientY - finger.y) < 6) return;
+  moved = true;
+  finger.x = event.clientX;
+  finger.y = event.clientY;
+  const after = touchFrame();
+  if (fingers.size > 2) return;
+  const factor = before.span >= 8 && after.span >= 8 ? after.span / before.span : 1;
+  zoomAt(factor,before.x,before.y,after.x-before.x,after.y-before.y);
+});
+function endTouch(event) {
+  fingers.delete(event.pointerId);
+}
+for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
+  viewport.addEventListener(type,endTouch);
+}
+window.addEventListener("blur",()=>fingers.clear());
+viewport.addEventListener("click",event=>{
+  if (moved && event.detail) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+},true);
+new ResizeObserver(()=>sizeMap(true)).observe(viewport);
 city();
 
 
