@@ -251,6 +251,29 @@ function positionPoint(marker, [x,y]) {
   marker.style.left = x * 100 + "%";
   marker.style.top = y * 100 + "%";
 }
+function descriptionBlocks(value) {
+  const blocks = document.createDocumentFragment();
+  let paragraph = [];
+  function flush() {
+    if (!paragraph.length) return;
+    const p = document.createElement("p");
+    p.textContent = paragraph.join("\n");
+    blocks.append(p);
+    paragraph = [];
+  }
+  for (const line of value.split(/\r?\n/)) {
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line.trim());
+    if (heading || !line.trim()) flush();
+    if (heading) {
+      const title = document.createElement(heading[1].length === 3 ? "h4" : "h3");
+      title.textContent = heading[2];
+      blocks.append(title);
+    } else if (line.trim()) paragraph.push(line);
+  }
+  flush();
+  return blocks;
+}
+
 function showInformation(subject) {
   const dialog = document.createElement("dialog");
   dialog.className = "point-list public-info";
@@ -260,9 +283,7 @@ function showInformation(subject) {
   close.onclick = () => dialog.close();
   const heading = document.createElement("h2");
   heading.textContent = subject.name;
-  const text = document.createElement("p");
-  text.textContent = subject.info;
-  dialog.append(close,heading,text);
+  dialog.append(close,heading,descriptionBlocks(subject.info));
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);
   dialog.showModal();
@@ -276,8 +297,8 @@ function infoButton(subject) {
   if (!subject.info) return null;
   const button = document.createElement("button");
   button.className = "read-info";
-  button.textContent = "Информация";
-  button.setAttribute("aria-label","Информация · " + subject.name);
+  button.textContent = subject.map ? (subject.id === "city" ? "О городе" : "О районе") : "Описание";
+  button.setAttribute("aria-label",button.textContent + " · " + subject.name);
   button.onclick = () => showInformation(subject);
   return button;
 }

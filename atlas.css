@@ -213,8 +213,14 @@ main>section {position:relative}
 .read-info {border:1px solid #a4b29d;background:#ecf0df;color:#29483d;padding:5px 8px;border-radius:4px;font-size:13px}
 .crumb .read-info {font:13px "Segoe UI",sans-serif;padding-inline:6px;background:#e6ecdc}
 #info .selection-note {display:block;margin:5px 0}
-.public-info {width:min(520px,92vw)}
-.public-info p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;color:#33473d;margin-bottom:4px}
+.public-info {width:min(560px,92vw);padding:clamp(16px,4vw,26px);overflow-wrap:anywhere}
+.public-info h2 {padding:0 75px 12px 0;margin:0;border-bottom:1px solid #c7b68c;color:#213d36}
+.public-info h3,.public-info h4 {clear:both;color:#285044;margin:1.15em 0 .35em}
+.public-info h3 {font:600 19px/1.3 Georgia,serif}
+.public-info h4 {font:600 16px/1.35 "Segoe UI",sans-serif}
+.public-info p {white-space:pre-wrap;line-height:1.55;color:#33473d;margin:0 0 .85em}
+.public-info h2+p {margin-top:1em}
+.public-info :last-child {margin-bottom:0}
 @media(max-width:580px) {
   .crumb:has(.read-info,.note-button) {flex-wrap:wrap;row-gap:0}
   .crumb:has(.read-info,.note-button) #heading {max-width:100%;order:3}
